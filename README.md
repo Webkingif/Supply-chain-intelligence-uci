@@ -1,0 +1,37 @@
+# Supply chain intelligence (UCI Online Retail II)
+
+Turns shop invoices into a decision about what to reorder and how much. A learning rebuild of an
+existing project; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Setup
+
+Needs Python 3.13.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install -e ".[dev]"
+```
+
+Then download the dataset: [data/README.md](data/README.md).
+
+## Everyday commands
+
+```bash
+pytest                             # run the tests
+ruff check . && ruff format .      # find mistakes, tidy formatting
+mypy                               # check types
+python -m supply_chain.data.cli data/raw/online_retail_II.xlsx
+```
+
+## Roadmap
+
+Each step is done when the real dataset gives the number shown.
+
+- [ ] 1. Ingest: 1,044,848 rows, 22,523 overlap rows dropped
+- [ ] 2. Demand table: 4,706 products, 2,918,787 rows
+- [ ] 3. Simple forecasts and evaluation: moving average WAPE 0.998
+- [ ] 4. Inventory formulas: order 23 units of `10001` on the sample file
+- [ ] 5. Optimizer: about £30,187 spent on 10 products
+- [ ] 6. Simulation: about 66% of demand met
+- [ ] 7. Gradient boosting (total-level WAPE 0.336), then API and dashboard

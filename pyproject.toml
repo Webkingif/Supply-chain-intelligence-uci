@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "supply-chain-intelligence-uci"
+version = "0.1.0"
+description = "Demand forecasting and constrained replenishment on UCI Online Retail II."
+readme = "README.md"
+requires-python = ">=3.13"
+# Only what step 1 needs. Later steps add scikit-learn, ortools, fastapi, ...
+dependencies = [
+    "openpyxl>=3.1,<4",
+    "pandas>=2.2,<4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "mypy>=1.13",
+    "pandas-stubs>=2.2",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--import-mode=importlib"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "PTH"]
+
+[tool.mypy]
+strict = true
+files = ["src"]

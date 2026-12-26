@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Data and generated outputs: large, and reproducible from the source file
+data/*
+!data/README.md
+artifacts/
