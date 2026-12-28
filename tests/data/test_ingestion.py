@@ -1,4 +1,4 @@
-"""Step 1 checklist. Everything here fails until the TODOs in ingestion.py are done."""
+"""Tests for step 1, ingestion.py."""
 
 from pathlib import Path
 
@@ -43,7 +43,7 @@ def clean_part(*days_and_quantities: tuple[str, int]) -> pd.DataFrame:
     )
 
 
-# --- TODO 1
+# --- read_source_parts
 
 
 def test_read_csv_is_one_part_with_text_codes() -> None:
@@ -76,7 +76,7 @@ def test_read_rejects_unsupported_type(tmp_path: Path) -> None:
         read_source_parts(path)
 
 
-# --- TODO 2
+# --- canonicalise_part
 
 
 def test_canonicalise_names_and_types() -> None:
@@ -104,6 +104,9 @@ def test_canonicalise_reports_missing_column() -> None:
         ("Price", "free", "unit_price"),
         ("InvoiceDate", "someday", "invoice_ts"),
         ("StockCode", None, "stock_code"),
+        ("StockCode", "  ", "stock_code"),
+        ("Price", float("inf"), "unit_price"),
+        ("Customer ID", "ABC", "customer"),
     ],
 )
 def test_canonicalise_reports_bad_value(
@@ -115,7 +118,13 @@ def test_canonicalise_reports_bad_value(
         canonicalise_part("p", raw)
 
 
-# --- TODO 3
+def test_canonicalise_trims_spaces() -> None:
+    raw = raw_part()
+    raw["StockCode"] = [" 10001", "47503J "]
+    assert canonicalise_part("p", raw)["stock_code"].tolist() == ["10001", "47503J"]
+
+
+# --- drop_overlaps
 
 
 def test_overlap_none_keeps_all_rows_in_time_order() -> None:

@@ -21,14 +21,15 @@ Then download the dataset: [data/README.md](data/README.md).
 pytest                             # run the tests
 ruff check . && ruff format .      # find mistakes, tidy formatting
 mypy                               # check types
-python -m supply_chain.data.cli data/raw/online_retail_II.xlsx
+python -m supply_chain.data.cli data/raw/online_retail_II.xlsx      # step 1
+python -m supply_chain.datasets.cli data/raw/online_retail_II.xlsx  # steps 1 and 2
 ```
 
 ## Roadmap
 
 Each step is done when the real dataset gives the number shown.
 
-- [ ] 1. Ingest: 1,044,848 rows, 22,523 overlap rows dropped
+- [x] 1. Ingest: 1,044,848 rows, 22,523 overlap rows dropped
 - [ ] 2. Demand table: 4,706 products, 2,918,787 rows
 - [ ] 3. Simple forecasts and evaluation: moving average WAPE 0.998
 - [ ] 4. Inventory formulas: order 23 units of `10001` on the sample file
