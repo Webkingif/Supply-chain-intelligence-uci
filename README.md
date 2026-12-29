@@ -23,6 +23,7 @@ ruff check . && ruff format .      # find mistakes, tidy formatting
 mypy                               # check types
 python -m supply_chain.data.cli data/raw/online_retail_II.xlsx      # step 1
 python -m supply_chain.datasets.cli data/raw/online_retail_II.xlsx  # steps 1 and 2
+python -m supply_chain.evaluation.cli                               # step 3, uses step 2's output
 ```
 
 ## Roadmap
