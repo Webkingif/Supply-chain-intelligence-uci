@@ -2,9 +2,7 @@
 
     keep_sales_lines -> sum_by_day -> fill_missing_days -> add_day_details
 
-``build_demand_table`` joins these together and is already written. Fill in the four functions
-marked TODO, in order. Each has its own tests: ``pytest -k keep``, ``pytest -k sum_by``,
-``pytest -k fill`` and ``pytest -k details``.
+``build_demand_table`` joins these together.
 
 Golden rule: a row for day D may only use information from day D or earlier. Forecasts are tested
 by hiding the future, so a table that leaks later data would make every later result look too good.
@@ -44,64 +42,199 @@ class DemandResult:
     excluded: dict[str, int]
 
 
-def keep_sales_lines(lines: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Keep only real product sales. Returns ``(kept lines, lines removed per rule)``.
+def keep_sales_lines(
+    lines: pd.DataFrame,
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Keep only real product sales. Returns (kept lines, lines removed per rule)."""
 
-    TODO 1
-    - Upper-case stock_code first: "85123a" and "85123A" are the same product.
-    - Then remove lines in this order, counting each rule under the name given. A line is counted
-      once, by the first rule that catches it.
-        "cancelled"       invoice starts with a letter (C = cancelled, A = adjustment)
-        "bad_quantity"    quantity is 0 or less
-        "bad_price"       unit_price is 0 or less
-        "not_a_product"   the whole stock_code does not match PRODUCT_CODE_PATTERN
-        "too_large"       quantity is above MAX_LINE_QUANTITY
-        "duplicate"       every column repeats an earlier line (keep the first)
-    - Include all six names even when the count is 0. Do not modify ``lines``.
-    """
-    raise NotImplementedError("TODO 1: keep_sales_lines")
+    # Work on a copy so the original DataFrame is not modified.
+    result = lines.copy()
+
+    # Convert stock codes to uppercase first.
+    result["stock_code"] = result["stock_code"].astype("string").str.upper()
+
+    # Store the number of removed rows for each rule.
+    excluded = {
+        "cancelled": 0,
+        "bad_quantity": 0,
+        "bad_price": 0,
+        "not_a_product": 0,
+        "too_large": 0,
+        "duplicate": 0,
+    }
+
+    # Apply each rule in order.
+    # A row removed by an earlier rule cannot be counted again.
+
+    # Rule 1: Cancelled invoices and adjustments.
+    cancelled = result["invoice"].astype("string").str.match(r"^[A-Za-z]", na=False)
+    excluded["cancelled"] = int(cancelled.sum())
+    result = result.loc[~cancelled].copy()
+
+    # Rule 2: Remove zero or negative quantities.
+    bad_quantity = result["quantity"] <= 0
+    excluded["bad_quantity"] = int(bad_quantity.sum())
+    result = result.loc[~bad_quantity].copy()
+
+    # Rule 3: Remove zero or negative prices.
+    bad_price = result["unit_price"] <= 0
+    excluded["bad_price"] = int(bad_price.sum())
+    result = result.loc[~bad_price].copy()
+
+    # Rule 4: Remove stock codes that are not real product codes.
+    valid_product = result["stock_code"].str.fullmatch(
+        PRODUCT_CODE_PATTERN,
+        na=False,
+    )
+    not_a_product = ~valid_product
+    excluded["not_a_product"] = int(not_a_product.sum())
+    result = result.loc[~not_a_product].copy()
+
+    # Rule 5: Remove unusually large individual quantities.
+    too_large = result["quantity"] > MAX_LINE_QUANTITY
+    excluded["too_large"] = int(too_large.sum())
+    result = result.loc[~too_large].copy()
+
+    # Rule 6: Remove exact duplicate rows, keeping the first occurrence.
+    duplicate = result.duplicated(keep="first")
+    excluded["duplicate"] = int(duplicate.sum())
+    result = result.loc[~duplicate].copy()
+
+    return result, excluded
 
 
 def sum_by_day(sales: pd.DataFrame) -> pd.DataFrame:
-    """Add up each product's sales per day.
+    """Add up each product's sales per day."""
 
-    Returns stock_code, date, units, revenue; one row per product per day *with sales*, sorted by
-    stock_code then date.
+    # Create a working copy.
+    result = sales.copy()
 
-    TODO 2
-    - date is invoice_ts without the time of day (still a datetime: see ``dt.normalize``).
-    - units is the sum of quantity; revenue is the sum of quantity * unit_price.
-    """
-    raise NotImplementedError("TODO 2: sum_by_day")
+    # Remove the time component from invoice_ts.
+    result["date"] = result["invoice_ts"].dt.normalize()
+
+    # Calculate revenue for each invoice line.
+    result["revenue"] = result["quantity"] * result["unit_price"]
+
+    # Group by product and date.
+    daily = result.groupby(
+        ["stock_code", "date"],
+        as_index=False,
+        sort=True,
+    ).agg(
+        units=("quantity", "sum"),
+        revenue=("revenue", "sum"),
+    )
+
+    # Ensure the required data types.
+    daily["units"] = daily["units"].astype("int64")
+    daily["revenue"] = daily["revenue"].astype("float64")
+
+    # Sort by product, then date.
+    daily = daily.sort_values(
+        ["stock_code", "date"],
+        kind="stable",
+    ).reset_index(drop=True)
+
+    return daily
 
 
-def fill_missing_days(daily: pd.DataFrame, last_day: pd.Timestamp) -> pd.DataFrame:
-    """Add a row with 0 units and 0 revenue for every day a product did not sell.
+def fill_missing_days(
+    daily: pd.DataFrame,
+    last_day: pd.Timestamp,
+) -> pd.DataFrame:
+    """Add zero-sales rows for missing days, from each product's first sale."""
 
-    Same columns, types (units int64, revenue float64) and sorting as ``daily``.
+    # Handle an empty input.
+    if daily.empty:
+        result = daily.copy()
+        result["units"] = result["units"].astype("int64")
+        result["revenue"] = result["revenue"].astype("float64")
+        return result
 
-    TODO 3
-    - Each product runs from its *own* first sale to ``last_day``. Days before its first sale are
-      left out: it may not have been on sale yet, so they do not mean "nobody wanted it".
-    - The real result has 2.9 million rows. One ``pd.date_range`` per product, joined with a
-      single ``pd.concat``, is fast enough. Adding rows one at a time is not.
-    """
-    raise NotImplementedError("TODO 3: fill_missing_days")
+    # Store one completed date range for each product.
+    product_ranges = []
+
+    # Process each product independently.
+    for stock_code, group in daily.groupby("stock_code", sort=True):
+        # Find the first day this product was sold.
+        first_day = group["date"].min()
+
+        # Generate every calendar day from its first sale to last_day.
+        dates = pd.date_range(
+            start=first_day,
+            end=last_day,
+            freq="D",
+        )
+
+        product_ranges.append(
+            pd.DataFrame(
+                {
+                    "stock_code": stock_code,
+                    "date": dates,
+                }
+            )
+        )
+
+    # Combine all product date ranges in one operation.
+    calendar = pd.concat(
+        product_ranges,
+        ignore_index=True,
+    )
+
+    calendar["stock_code"] = calendar["stock_code"].astype(daily["stock_code"].dtype)
+
+    # Attach the actual sales data to the complete calendar.
+    result = calendar.merge(
+        daily,
+        on=["stock_code", "date"],
+        how="left",
+    )
+
+    # Days without sales receive zero units and zero revenue.
+    result["units"] = result["units"].fillna(0).astype("int64")
+    result["revenue"] = result["revenue"].fillna(0.0).astype("float64")
+
+    # Sort the completed table.
+    result = result.sort_values(
+        ["stock_code", "date"],
+        kind="stable",
+    ).reset_index(drop=True)
+
+    return result
 
 
-def add_day_details(filled: pd.DataFrame, trading_days: pd.Series) -> pd.DataFrame:
-    """Add price, last_price and is_trading_day. Returns DEMAND_COLUMNS, in order.
+def add_day_details(
+    filled: pd.DataFrame,
+    trading_days: pd.Series,
+) -> pd.DataFrame:
+    """Add price, last_price and is_trading_day."""
 
-    ``trading_days`` holds the dates the shop was open.
+    # Work on a copy.
+    result = filled.copy()
 
-    TODO 4
-    - price is revenue / units on days with sales, otherwise missing.
-    - last_price is the most recent price up to and including that day. Fill forwards only, and
-      never from one product into the next.
-    - is_trading_day is True when the date is in ``trading_days``. It tells "open but sold
-      nothing" (real zero demand) apart from "closed".
-    """
-    raise NotImplementedError("TODO 4: add_day_details")
+    # Ensure chronological order within each product.
+    result = result.sort_values(
+        ["stock_code", "date"],
+        kind="stable",
+    ).reset_index(drop=True)
+
+    # Calculate average selling price only on days with sales.
+    result["price"] = result["revenue"].div(result["units"].where(result["units"] > 0))
+
+    # Find the most recent observed price for each product.
+    # Forward filling must happen separately for each product.
+    result["last_price"] = result.groupby("stock_code", sort=False)["price"].ffill()
+
+    # Normalise trading dates to remove any time component.
+    open_dates = pd.DatetimeIndex(pd.to_datetime(trading_days).dt.normalize().drop_duplicates())
+
+    # Determine whether the shop was open on each date.
+    result["is_trading_day"] = result["date"].isin(open_dates)
+
+    # Return columns in the exact required order.
+    result = result.loc[:, list(DEMAND_COLUMNS)]
+
+    return result
 
 
 def build_demand_table(transactions: pd.DataFrame) -> DemandResult:

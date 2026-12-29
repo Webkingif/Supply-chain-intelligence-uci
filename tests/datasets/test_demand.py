@@ -1,4 +1,4 @@
-"""Step 2 checklist. These fail until the TODOs in demand.py are done."""
+"""Tests for step 2, demand.py."""
 
 from pathlib import Path
 
@@ -51,7 +51,7 @@ def days(*dates: str) -> pd.Series:
     return pd.Series(pd.to_datetime(list(dates)))
 
 
-# --- TODO 1
+# --- keep_sales_lines
 
 
 def test_keep_counts_each_line_under_the_first_rule_that_catches_it() -> None:
@@ -94,7 +94,7 @@ def test_keep_allows_the_largest_quantity_and_similar_lines() -> None:
     assert set(excluded.values()) == {0}
 
 
-# --- TODO 2
+# --- sum_by_day
 
 
 def test_sum_by_day_adds_units_and_revenue() -> None:
@@ -112,7 +112,7 @@ def test_sum_by_day_adds_units_and_revenue() -> None:
     assert out["revenue"].tolist() == [7.0, 8.0, 3.0]
 
 
-# --- TODO 3
+# --- fill_missing_days
 
 
 def test_fill_runs_from_each_products_own_first_sale_to_the_last_day() -> None:
@@ -127,11 +127,12 @@ def test_fill_runs_from_each_products_own_first_sale_to_the_last_day() -> None:
     assert out["date"].dt.day.tolist() == [1, 2, 3, 4, 3, 4]
     assert out["units"].tolist() == [5, 0, 2, 0, 1, 0]
     assert out["revenue"].tolist() == [10.0, 0.0, 4.0, 0.0, 3.0, 0.0]
+    assert out["stock_code"].dtype == sold["stock_code"].dtype
     assert out["units"].dtype == "int64"
     assert out["revenue"].dtype == "float64"
 
 
-# --- TODO 4
+# --- add_day_details
 
 
 def test_details_price_is_missing_without_sales_and_last_price_carries_forward() -> None:
@@ -183,7 +184,7 @@ def test_build_does_not_use_the_future() -> None:
     pd.testing.assert_frame_equal(past, known_then.reset_index(drop=True))
 
 
-# --- saving and loading (already written, so these pass from the start)
+# --- saving and loading
 
 
 def test_saved_table_loads_unchanged(tmp_path: Path) -> None:
