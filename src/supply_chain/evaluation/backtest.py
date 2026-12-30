@@ -3,8 +3,7 @@
 Pretend it is some past date, forecast the next 28 days, compare with what really happened, then
 repeat from other dates. This is called a backtest.
 
-``run_backtest`` and ``score`` are already written. Fill in the three functions marked TODO:
-``pytest -k wape``, ``pytest -k cutoffs`` and ``pytest -k top_products``.
+``run_backtest`` makes the forecasts and ``score`` compares the models.
 """
 
 from collections.abc import Mapping
@@ -15,38 +14,54 @@ from supply_chain.forecasting.models import Model, forecast
 
 
 def wape(actual: pd.Series, predicted: pd.Series) -> float:
-    """Weighted absolute percentage error: total size of the misses / total actual units.
+    """Weighted absolute percentage error."""
 
-    0 is perfect; 1 means the misses add up to as much as everything that was sold.
+    total_actual = actual.sum()
 
-    TODO 5
-    - Ignore the direction of a miss: 3 too many and 3 too few are both a miss of 3.
-    - Return ``float("nan")`` if nothing was sold, since there is nothing to divide by.
-    """
-    raise NotImplementedError("TODO 5: wape")
+    if total_actual == 0:
+        return float("nan")
+
+    total_absolute_error = (actual - predicted).abs().sum()
+
+    return float(total_absolute_error / total_actual)
 
 
 def rolling_cutoffs(
-    last_day: pd.Timestamp, horizon: int = 28, count: int = 6, step: int = 28
+    last_day: pd.Timestamp,
+    horizon: int = 28,
+    count: int = 6,
+    step: int = 28,
 ) -> list[pd.Timestamp]:
-    """The past dates to forecast from, oldest first.
+    """The past dates to forecast from, oldest first."""
 
-    TODO 6
-    - The newest cutoff is ``horizon`` days before last_day, so all its forecasts can be checked.
-    - The others go back from there, ``step`` days apart, ``count`` cutoffs in total.
-    """
-    raise NotImplementedError("TODO 6: rolling_cutoffs")
+    newest_cutoff = last_day - pd.Timedelta(days=horizon)
+
+    cutoffs = [newest_cutoff - pd.Timedelta(days=step * i) for i in range(count - 1, -1, -1)]
+
+    return cutoffs
 
 
-def top_products(demand: pd.DataFrame, count: int, until: pd.Timestamp) -> list[str]:
-    """The ``count`` best-selling products by units, using sales up to and including ``until``.
+def top_products(
+    demand: pd.DataFrame,
+    count: int,
+    until: pd.Timestamp,
+) -> list[str]:
+    """The count best-selling products using sales up to and including until."""
 
-    TODO 7
-    - Best seller first; break ties by stock_code so the result is always the same.
-    - ``until`` matters: choosing products by *later* sales would quietly pick the ones we
-      already know did well, which is peeking at the future.
-    """
-    raise NotImplementedError("TODO 7: top_products")
+    # 1. Keep observations up to the specified date.
+    historical = demand.loc[demand["date"] <= until]
+
+    # 2. Calculate total units sold for each product.
+    product_sales = historical.groupby("stock_code")["units"].sum().reset_index()
+
+    # 3. Sort by sales descending, then stock code ascending.
+    product_sales = product_sales.sort_values(
+        ["units", "stock_code"],
+        ascending=[False, True],
+    )
+
+    # 4. Return the requested number of product codes.
+    return product_sales["stock_code"].head(count).tolist()
 
 
 def run_backtest(

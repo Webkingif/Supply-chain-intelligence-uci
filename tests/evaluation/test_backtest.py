@@ -1,4 +1,4 @@
-"""Step 3b checklist. These fail until the TODOs in backtest.py are done."""
+"""Tests for step 3b, backtest.py."""
 
 import math
 
@@ -20,7 +20,7 @@ def sales(*rows: tuple[str, str, int]) -> pd.DataFrame:
     return frame.assign(date=pd.to_datetime(frame["date"]))
 
 
-# --- TODO 5
+# --- wape
 
 
 def test_wape_ignores_the_direction_of_a_miss() -> None:
@@ -31,7 +31,7 @@ def test_wape_is_not_a_number_when_nothing_sold() -> None:
     assert math.isnan(wape(pd.Series([0, 0]), pd.Series([1.0, 0.0])))
 
 
-# --- TODO 6
+# --- rolling_cutoffs
 
 
 def test_cutoffs_are_oldest_first_and_leave_room_to_check() -> None:
@@ -39,7 +39,7 @@ def test_cutoffs_are_oldest_first_and_leave_room_to_check() -> None:
     assert out == [pd.Timestamp(d) for d in ("2010-03-07", "2010-03-14", "2010-03-21")]
 
 
-# --- TODO 7
+# --- top_products
 
 
 def test_top_products_ignores_later_sales_and_breaks_ties_by_code() -> None:
