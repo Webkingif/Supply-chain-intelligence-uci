@@ -24,6 +24,7 @@ mypy                               # check types
 python -m supply_chain.data.cli data/raw/online_retail_II.xlsx      # step 1
 python -m supply_chain.datasets.cli data/raw/online_retail_II.xlsx  # steps 1 and 2
 python -m supply_chain.evaluation.cli                               # step 3, uses step 2's output
+python -m supply_chain.inventory.cli                                # step 4, uses step 2's output
 ```
 
 ## Roadmap
@@ -33,7 +34,8 @@ Each step is done when the real dataset gives the number shown.
 - [x] 1. Ingest: 1,044,848 rows, 22,523 overlap rows dropped
 - [x] 2. Demand table: 4,706 products, 2,918,787 rows
 - [x] 3. Simple forecasts and evaluation: moving average WAPE 0.998
-- [ ] 4. Inventory formulas: order 23 units of `10001` on the sample file
+- [ ] 4. Inventory formulas: order 23 units of `10001` on the sample file;
+  49 of 50 products for £63,149.91 on the real one
 - [ ] 5. Optimizer: about £30,187 spent on 10 products
 - [ ] 6. Simulation: about 66% of demand met
 - [ ] 7. Gradient boosting (total-level WAPE 0.336), then API and dashboard
