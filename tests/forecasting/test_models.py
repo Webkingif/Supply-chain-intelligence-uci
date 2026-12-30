@@ -1,4 +1,4 @@
-"""Step 3a checklist. These fail until the TODOs in models.py are done."""
+"""Tests for step 3a, models.py."""
 
 import pandas as pd
 import pytest
@@ -43,7 +43,7 @@ def demand_table(days: int = 60) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
-# --- TODO 1
+# --- make_history
 
 
 def test_history_shape_and_missing_days_before_first_sale() -> None:
@@ -66,7 +66,7 @@ def test_history_before_any_data_is_a_clear_error() -> None:
         make_history(demand_table(), pd.Timestamp("2009-01-01"))
 
 
-# --- TODO 2
+# --- naive
 
 
 def test_naive_repeats_the_last_open_day() -> None:
@@ -76,7 +76,7 @@ def test_naive_repeats_the_last_open_day() -> None:
     assert out["B"].tolist() == [2, 2]
 
 
-# --- TODO 3
+# --- moving_average
 
 
 def test_moving_average_uses_open_days_only() -> None:
@@ -86,7 +86,7 @@ def test_moving_average_uses_open_days_only() -> None:
     assert out["B"].tolist() == [4, 4]  # only three open days so far: (10 + 0 + 2) / 3
 
 
-# --- TODO 4
+# --- seasonal_naive
 
 
 def test_seasonal_looks_back_whole_weeks() -> None:

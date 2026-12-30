@@ -2,9 +2,7 @@
 
 They are deliberately basic. A clever model later on is only worth having if it beats them.
 
-``forecast`` ties everything together and is already written. Fill in the four functions marked
-TODO, in order: ``pytest -k history``, ``pytest -k naive_repeats``, ``pytest -k moving`` and
-``pytest -k seasonal``.
+``forecast`` ties everything together.
 
 Models never see the demand table, only a ``History`` that stops at the cutoff (the last day we
 pretend to know). That makes it hard to peek at the future by accident.
@@ -15,6 +13,8 @@ from dataclasses import dataclass
 from typing import Final
 
 import pandas as pd
+
+from supply_chain.core.exceptions import DataError
 
 
 @dataclass(frozen=True)
@@ -36,48 +36,147 @@ Model = Callable[[History, pd.DatetimeIndex], pd.DataFrame]
 
 
 def make_history(demand: pd.DataFrame, cutoff: pd.Timestamp) -> History:
-    """Reshape the demand table into a ``History``, using only rows up to and including cutoff.
+    """Reshape the demand table into a History using only rows up to cutoff."""
 
-    TODO 1
-    - Drop later rows *first*, before doing anything else.
-    - Raise ``DataError`` (import it from supply_chain.core.exceptions) if nothing is left.
-    - ``pivot`` turns the long table into one column per product.
-    - is_open comes from is_trading_day. Every product has the same value on a given day.
-    """
-    raise NotImplementedError("TODO 1: make_history")
+    # 1. Remove future observations first.
+    historical = demand.loc[demand["date"] <= cutoff].copy()
+
+    # 2. Check that historical data exists.
+    if historical.empty:
+        raise DataError(f"No demand history available on or before {cutoff}.")
+
+    # 3. Convert the long table into a wide table.
+    units = historical.pivot(
+        index="date",
+        columns="stock_code",
+        values="units",
+    )
+
+    # 4. Sort dates chronologically.
+    units = units.sort_index()
+
+    # 5. Extract whether the shop was open on each date.
+    is_open = (
+        historical[["date", "is_trading_day"]]
+        .drop_duplicates(subset="date")
+        .set_index("date")["is_trading_day"]
+        .reindex(units.index)
+        .astype(bool)
+    )
+
+    return History(
+        units=units,
+        is_open=is_open,
+    )
 
 
 def naive(history: History, days: pd.DatetimeIndex) -> pd.DataFrame:
-    """Predict that every day will be like the last open day.
+    """Predict that every day will be like the last open day."""
 
-    TODO 2
-    - For each product take the units on the most recent *open* day. A closed day's 0 says
-      nothing about demand.
-    - Repeat that value for all ``days``.
-    """
-    raise NotImplementedError("TODO 2: naive")
+    # 1. Select only days when the shop was open.
+    open_history = history.units.loc[history.is_open]
+
+    # 2. Get the most recent available observation for each product.
+    last_values = open_history.ffill().iloc[-1]
+
+    # 3. Products without an available observation receive zero.
+    last_values = last_values.fillna(0.0)
+
+    # 4. Repeat the values for every forecast day.
+    predictions = pd.DataFrame(
+        [last_values.to_numpy()] * len(days),
+        index=days,
+        columns=history.units.columns,
+    )
+
+    return predictions.astype("float64")
 
 
-def moving_average(history: History, days: pd.DatetimeIndex, window: int = 28) -> pd.DataFrame:
-    """Predict the average of the last ``window`` open days.
+def moving_average(
+    history: History,
+    days: pd.DatetimeIndex,
+    window: int = 28,
+) -> pd.DataFrame:
+    """Predict the average of the last window open days."""
 
-    TODO 3
-    - Use open days only, as in ``naive``. Zeros on open days do count.
-    - A product on sale for fewer than ``window`` open days uses the ones it has.
-    """
-    raise NotImplementedError("TODO 3: moving_average")
+    # 1. Keep only days when the shop was open.
+    open_history = history.units.loc[history.is_open]
+
+    # 2. Select the most recent window open days.
+    recent_history = open_history.tail(window)
+
+    # 3. Calculate the average demand for each product.
+    average_values = recent_history.mean()
+
+    # 4. Products without available observations receive zero.
+    average_values = average_values.fillna(0.0)
+
+    # 5. Repeat the average for every forecast day.
+    predictions = pd.DataFrame(
+        [average_values.to_numpy()] * len(days),
+        index=days,
+        columns=history.units.columns,
+    )
+
+    return predictions.astype("float64")
 
 
-def seasonal_naive(history: History, days: pd.DatetimeIndex) -> pd.DataFrame:
-    """Predict that each day will be like the same weekday in the last known week.
+def seasonal_naive(
+    history: History,
+    days: pd.DatetimeIndex,
+) -> pd.DataFrame:
+    """Predict that each day will be like the same weekday in the last known week."""
 
-    TODO 4
-    - For each day, step back 7 days at a time until you reach a day at or before the cutoff.
-      So days 1-7 look back one week, days 8-14 two weeks, and so on.
-    - If the shop was closed on that day, this gives 0, which is what we want here.
-    - If a product has no value for that day (not on sale yet), use ``naive``'s value instead.
-    """
-    raise NotImplementedError("TODO 4: seasonal_naive")
+    # 1. Calculate the naive forecast as a fallback.
+    fallback = naive(history, days)
+
+    predictions = []
+
+    # 2. Process each forecast date.
+    for day in days:
+        # Number of days between the cutoff and forecast date.
+        days_ahead = (day - history.units.index[-1]).days
+
+        # Days 1-7 look back 7 days.
+        # Days 8-14 look back 14 days, etc.
+        weeks_back = (days_ahead + 6) // 7
+
+        reference_day = day - pd.Timedelta(days=7 * weeks_back)
+
+        # 3. If the reference date is outside our history,
+        # use the naive forecast.
+        if reference_day not in history.units.index:
+            predictions.append(fallback.loc[day])
+            continue
+
+        # 4. If the shop was closed on the reference day,
+        # predict zero demand for every product.
+        if not history.is_open.loc[reference_day]:
+            predictions.append(
+                pd.Series(
+                    0.0,
+                    index=history.units.columns,
+                )
+            )
+            continue
+
+        # 5. Otherwise, use demand from the reference day.
+        reference_values = history.units.loc[reference_day]
+
+        # 6. If a product did not yet exist on that date,
+        # fall back to its naive forecast.
+        reference_values = reference_values.fillna(fallback.loc[day])
+
+        predictions.append(reference_values)
+
+    # 7. Combine all predictions into a DataFrame.
+    result = pd.DataFrame(
+        predictions,
+        index=days,
+        columns=history.units.columns,
+    )
+
+    return result.astype("float64")
 
 
 #: The models to compare, by name.
