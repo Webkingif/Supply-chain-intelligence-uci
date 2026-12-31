@@ -1,4 +1,4 @@
-"""Step 4 checklist. These fail until the TODOs in policy.py are done."""
+"""Tests for step 4, policy.py."""
 
 from pathlib import Path
 
@@ -19,7 +19,7 @@ from supply_chain.inventory.scenario import make_scenario
 SAMPLE = Path(__file__).parents[1] / "fixtures" / "sample.csv"
 
 
-# --- TODO 1
+# --- demand_stats
 
 
 def test_stats_use_every_day_in_the_window_and_nothing_else() -> None:
@@ -40,7 +40,7 @@ def test_stats_use_every_day_in_the_window_and_nothing_else() -> None:
     assert out["median_price"].tolist() == [2.5, 1.5]
 
 
-# --- TODO 2
+# --- demand_spread
 
 
 def test_spread_with_on_time_deliveries_grows_with_the_square_root_of_days() -> None:
@@ -52,7 +52,7 @@ def test_spread_includes_late_deliveries() -> None:
     assert demand_spread(days=4, mean_daily=4, std_daily=3, lead_time_std=2) == pytest.approx(10)
 
 
-# --- TODO 3
+# --- target_stock
 
 
 def test_target_has_no_cushion_at_a_50_percent_service_level() -> None:
@@ -80,7 +80,7 @@ def test_target_matches_the_worked_example() -> None:
     assert target == pytest.approx(45.0438, abs=0.001)
 
 
-# --- TODO 4
+# --- round_order
 
 
 @pytest.mark.parametrize(

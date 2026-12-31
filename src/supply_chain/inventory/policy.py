@@ -2,17 +2,15 @@
 
     demand_stats -> target_stock (uses demand_spread) -> round_order
 
-``recommend_orders`` ties these together and is already written. Fill in the four functions
-marked TODO, in order: ``pytest -k stats``, ``pytest -k spread``, ``pytest -k target`` and
-``pytest -k round_order``.
+``recommend_orders`` ties these together.
 
 The idea: we can order once every ``review_period`` days, and an order takes ``lead_time`` days to
 arrive. So today's order must last until the *next* one arrives: review_period + lead_time days.
 Order enough to cover normal demand for that long, plus a cushion for bad luck.
 """
 
-import math  # noqa: F401  (needed by TODOs 2 and 4)
-from statistics import NormalDist  # noqa: F401  (needed by TODO 3)
+import math
+from statistics import NormalDist
 
 import pandas as pd
 
@@ -20,27 +18,30 @@ from supply_chain.inventory.scenario import Scenario
 
 
 def demand_stats(demand: pd.DataFrame, as_of: pd.Timestamp, window: int = 91) -> pd.DataFrame:
-    """Each product's recent demand. Returns stock_code, mean_daily, std_daily, median_price.
+    """Each product's recent demand. Returns stock_code, mean_daily, std_daily, median_price."""
 
-    TODO 1
-    - Use the ``window`` days ending on as_of: as_of itself counts, later days do not.
-    - mean_daily is the average of units, std_daily its standard deviation. Include *every* day,
-      closed ones too: here we count how fast stock runs down per calendar day.
-    - Use ``ddof=0`` for the standard deviation (pandas uses 1 unless told otherwise).
-    - median_price is the median of price; missing prices are skipped automatically.
-    """
-    raise NotImplementedError("TODO 1: demand_stats")
+    as_of = pd.Timestamp(as_of).normalize()
+    start_date = as_of - pd.Timedelta(days=window - 1)
+
+    recent = demand.loc[(demand["date"] >= start_date) & (demand["date"] <= as_of)]
+
+    stats = (
+        recent.groupby("stock_code")
+        .agg(
+            mean_daily=("units", "mean"),
+            std_daily=("units", lambda values: values.std(ddof=0)),
+            median_price=("price", "median"),
+        )
+        .reset_index()
+    )
+
+    return stats
 
 
 def demand_spread(days: float, mean_daily: float, std_daily: float, lead_time_std: float) -> float:
-    """How far total demand over ``days`` typically strays from its average, in units.
+    """How far total demand over days typically strays from its average, in units."""
 
-    TODO 2
-        square root of (days * std_daily^2 + mean_daily^2 * lead_time_std^2)
-
-    The first part is demand going up and down. The second is deliveries arriving early or late.
-    """
-    raise NotImplementedError("TODO 2: demand_spread")
+    return math.sqrt(days * std_daily**2 + mean_daily**2 * lead_time_std**2)
 
 
 def target_stock(
@@ -51,27 +52,35 @@ def target_stock(
     review_period: float,
     service_level: float,
 ) -> float:
-    """The stock level to order up to, in units.
+    """The stock level to order up to, in units."""
 
-    TODO 3
-    - days to cover = review_period + lead_time
-    - expected demand = mean_daily * days to cover
-    - cushion (called safety stock) = z * demand_spread over those days
-    - z says how careful to be. ``NormalDist().inv_cdf(service_level)`` gives it: 0 for a 50%
-      chance of not running out, about 1.64 for 95%.
-    - Return expected demand + cushion.
-    """
-    raise NotImplementedError("TODO 3: target_stock")
+    days = review_period + lead_time
+
+    expected_demand = mean_daily * days
+
+    spread = demand_spread(
+        days,
+        mean_daily,
+        std_daily,
+        lead_time_std,
+    )
+
+    z = NormalDist().inv_cdf(service_level)
+
+    safety_stock = z * spread
+
+    return expected_demand + safety_stock
 
 
 def round_order(needed: float, moq: int, pack_size: int) -> int:
-    """Turn the units needed into an order the supplier accepts.
+    """Turn the units needed into an order the supplier accepts."""
 
-    TODO 4
-    - If needed is 0 or less, order 0. The minimum does not force an order.
-    - Otherwise order at least ``moq``, rounded *up* to whole packs of ``pack_size``.
-    """
-    raise NotImplementedError("TODO 4: round_order")
+    if needed <= 0:
+        return 0
+
+    minimum_order = max(needed, moq)
+
+    return math.ceil(minimum_order / pack_size) * pack_size
 
 
 def recommend_orders(scenario: Scenario, stats: pd.DataFrame) -> pd.DataFrame:
