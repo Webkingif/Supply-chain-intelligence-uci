@@ -19,3 +19,7 @@ class DataFileError(DataError):
 
 class DataContractError(DataError):
     """The file was readable, but its contents break the rules in ``data/contracts.py``."""
+
+
+class NoPlanError(SupplyChainError):
+    """No set of orders can satisfy all the limits."""
