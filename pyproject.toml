@@ -15,6 +15,7 @@ dependencies = [
     "ortools>=9.10,<10",
     "pandas>=2.2,<4",
     "pyarrow>=15",
+    "scikit-learn>=1.5,<2",
 ]
 
 [project.optional-dependencies]
@@ -43,6 +44,6 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-# OR-Tools ships no usable type information.
-module = ["ortools.*"]
+# These ship no usable type information.
+module = ["ortools.*", "sklearn.*"]
 ignore_missing_imports = true

@@ -24,6 +24,7 @@ mypy                               # check types
 python -m supply_chain.data.cli data/raw/online_retail_II.xlsx      # step 1
 python -m supply_chain.datasets.cli data/raw/online_retail_II.xlsx  # steps 1 and 2
 python -m supply_chain.evaluation.cli                               # step 3, uses step 2's output
+python -m supply_chain.evaluation.cli --boosting                    # step 7a, the same plus gradient boosting
 python -m supply_chain.inventory.cli                                # step 4, uses step 2's output
 python -m supply_chain.optimization.cli                             # step 5, uses step 2's output
 python -m supply_chain.simulation.cli                               # step 6, uses step 2's output
@@ -40,4 +41,5 @@ Each step is done when the real dataset gives the number shown.
   49 of 50 products for £63,149.91 on the real one
 - [x] 5. Optimizer: about £30,187 spent on 10 products
 - [x] 6. Simulation: about 66% of demand met
-- [ ] 7. Gradient boosting (total-level WAPE 0.336), then API and dashboard
+- [ ] 7a. Gradient boosting: a machine learning forecast (total-level WAPE about 0.34)
+- [ ] 7b. API and dashboard
