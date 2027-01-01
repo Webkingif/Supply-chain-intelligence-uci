@@ -26,6 +26,7 @@ python -m supply_chain.datasets.cli data/raw/online_retail_II.xlsx  # steps 1 an
 python -m supply_chain.evaluation.cli                               # step 3, uses step 2's output
 python -m supply_chain.inventory.cli                                # step 4, uses step 2's output
 python -m supply_chain.optimization.cli                             # step 5, uses step 2's output
+python -m supply_chain.simulation.cli                               # step 6, uses step 2's output
 ```
 
 ## Roadmap
