@@ -39,5 +39,5 @@ Each step is done when the real dataset gives the number shown.
 - [x] 4. Inventory formulas: order 23 units of `10001` on the sample file;
   49 of 50 products for £63,149.91 on the real one
 - [x] 5. Optimizer: about £30,187 spent on 10 products
-- [ ] 6. Simulation: about 66% of demand met
+- [x] 6. Simulation: about 66% of demand met
 - [ ] 7. Gradient boosting (total-level WAPE 0.336), then API and dashboard

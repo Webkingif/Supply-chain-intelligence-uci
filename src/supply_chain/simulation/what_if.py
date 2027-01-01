@@ -1,4 +1,4 @@
-"""What if things change? Redo steps 4 to 6 in a changed world. Already written.
+"""What if things change? Redo steps 4 to 6 in a changed world.
 
 The plans are made again for every case, because in real life you would re-plan too.
 """

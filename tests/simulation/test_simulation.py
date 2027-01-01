@@ -1,4 +1,4 @@
-"""Step 6 checklist. These fail until the TODOs in engine.py are done."""
+"""Tests for step 6, engine.py and what_if.py."""
 
 import numpy as np
 import pandas as pd
@@ -19,7 +19,7 @@ def rng() -> np.random.Generator:
     return np.random.default_rng(0)
 
 
-# --- TODO 1
+# --- draw_demand
 
 
 @pytest.mark.parametrize(("mean", "std"), [(5.0, 10.0), (4.0, 2.0)])
@@ -43,7 +43,7 @@ def test_draw_demand_copes_with_very_steady_sales() -> None:
         assert draw_demand(rng(), mean=4.0, std=std, runs=1, days=5).shape == (1, 5)
 
 
-# --- TODO 2
+# --- draw_lead_times
 
 
 def test_lead_times_without_variation_are_exact() -> None:
@@ -60,7 +60,7 @@ def test_lead_times_vary_but_are_never_negative() -> None:
     assert out[:, 1].std() == pytest.approx(3, abs=0.2)
 
 
-# --- TODO 3
+# --- play_out
 
 
 def test_play_out_by_hand() -> None:
@@ -84,7 +84,7 @@ def test_play_out_ignores_late_deliveries_and_leaves_inputs_alone() -> None:
     assert demand.tolist() == [[1, 1, 1]]
 
 
-# --- TODO 4
+# --- fill_rate
 
 
 @pytest.mark.filterwarnings("error")
@@ -127,7 +127,7 @@ def test_simulate_plan_meets_all_demand_when_stock_is_endless() -> None:
     assert result.units_lost == 0
 
 
-# --- the what-if cases (already written, so this passes from the start)
+# --- the what-if cases
 
 
 def test_apply_case_changes_copies_only() -> None:

@@ -4,9 +4,7 @@ Steps 4 and 5 planned with averages. Here we invent the next 28 days hundreds of
 sales and random delivery times, and count how much customers could actually buy. Each invented
 future is called a run. This is known as Monte Carlo simulation.
 
-``simulate_plan`` ties everything together and is already written. Fill in the four functions
-marked TODO, in order: ``pytest -k draw_demand``, ``pytest -k lead_times``, ``pytest -k play_out``
-and ``pytest -k fill_rate``.
+``simulate_plan`` ties everything together.
 
 Two simplifications: a customer who finds the shelf empty leaves and does not come back, and no
 further orders are placed during the 28 days.
@@ -34,56 +32,62 @@ class SimulationResult:
 
 
 def draw_demand(rng: np.random.Generator, mean: float, std: float, runs: int, days: int) -> Ints:
-    """Random daily demand for one product. Returns whole numbers, shape (runs, days).
+    """Random daily demand for one product. Returns whole numbers, shape (runs, days)."""
 
-    TODO 1. With variance = std^2:
-    - mean is 0: all zeros (``np.zeros(..., dtype=np.int64)``).
-    - variance is above mean: ``rng.negative_binomial(n, n / (n + mean), size=(runs, days))``
-      with n = mean^2 / (variance - mean). It suits lumpy sales: many zeros, a few big days.
-    - otherwise: ``rng.poisson(mean, size=(runs, days))``, for steadier sales.
+    variance = std**2
 
-    Why not the normal distribution? It would give negative and fractional sales.
-    """
-    raise NotImplementedError("TODO 1: draw_demand")
+    if mean == 0:
+        return np.zeros((runs, days), dtype=np.int64)
+
+    if variance > mean:
+        n = mean**2 / (variance - mean)
+        p = n / (n + mean)
+
+        return rng.negative_binomial(n, p, size=(runs, days)).astype(np.int64)
+
+    return rng.poisson(mean, size=(runs, days)).astype(np.int64)
 
 
 def draw_lead_times(rng: np.random.Generator, mean: Floats, std: Floats, runs: int) -> Ints:
-    """Random delivery times in days. Returns whole numbers, shape (runs, products).
+    """Random delivery times in days. Returns whole numbers, shape (runs, products)."""
 
-    ``mean`` and ``std`` hold one value per product.
+    lead_times = rng.normal(mean, std, size=(runs, len(mean)))
 
-    TODO 2
-    - Draw with ``rng.normal(mean, std, size=(runs, len(mean)))``.
-    - Round to whole days, replace anything below 0 with 0, and convert to np.int64.
-    """
-    raise NotImplementedError("TODO 2: draw_lead_times")
+    lead_times = np.rint(lead_times)
+    lead_times = np.maximum(lead_times, 0)
+
+    return lead_times.astype(np.int64)
 
 
 def play_out(on_hand: int, on_order: int, order: int, demand: Ints, lead_times: Ints) -> Ints:
-    """Follow one product's stock day by day. Returns units sold, shape (runs, days).
+    """Follow one product's stock day by day. Returns units sold, shape (runs, days)."""
 
-    ``demand`` has shape (runs, days); ``lead_times`` has one value per run.
+    runs, days = demand.shape
 
-    TODO 3
-    Start every run with ``on_hand`` units in stock. Then for each day, counting from 0:
-    1. Add what arrives that morning: ``order`` on day lead_time, and ``on_order``, which is
-       already under way, on day lead_time // 2. Anything due after the last day never arrives.
-    2. Sell what customers want, but no more than is in stock.
-    3. Take the units sold out of stock.
+    stock = np.full(runs, on_hand, dtype=np.int64)
+    sold = np.zeros((runs, days), dtype=np.int64)
 
-    Loop over the days, but handle all runs at once with arrays: ``stock`` holds one number per
-    run. ``np.where`` and ``np.minimum`` do the "if" and "at most" parts for every run together.
-    """
-    raise NotImplementedError("TODO 3: play_out")
+    for day in range(days):
+        arriving_order = np.where(lead_times == day, order, 0)
+        arriving_existing = np.where(lead_times // 2 == day, on_order, 0)
+
+        stock += arriving_order
+        stock += arriving_existing
+
+        sold_today = np.minimum(stock, demand[:, day])
+
+        sold[:, day] = sold_today
+        stock -= sold_today
+
+    return sold
 
 
 def fill_rate(sold: Floats, wanted: Floats) -> Floats:
-    """Share of wanted units that were sold, for each run.
+    """Share of wanted units that were sold, for each run."""
 
-    TODO 4. Return sold / wanted, and nan for runs where nothing was wanted. Dividing by zero in
-    numpy gives a warning, so swap the zeros for nan before dividing.
-    """
-    raise NotImplementedError("TODO 4: fill_rate")
+    wanted_safe = np.where(wanted == 0, np.nan, wanted)
+
+    return sold / wanted_safe
 
 
 def simulate_plan(
