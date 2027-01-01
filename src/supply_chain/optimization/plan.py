@@ -2,8 +2,8 @@
 
 A plan says how many units to order of each product: ``{"10001": 23, "10003": 0}``.
 
-Fill in the two functions marked TODO: ``pytest -k plan_cost`` and ``pytest -k broken_limits``.
-They use plain arithmetic and know nothing about the optimizer, so they can check its answer.
+``plan_cost`` and ``broken_limits`` use plain arithmetic and know nothing about the optimizer, so
+they can check its answer.
 """
 
 from collections.abc import Mapping, Sequence
@@ -32,7 +32,7 @@ class Product:
 
 
 def to_products(orders: pd.DataFrame) -> list[Product]:
-    """Turn stage 4's table into products. Already written."""
+    """Turn stage 4's table into products."""
     yearly = orders["unit_cost"] * orders["holding_rate"]
     table = orders.assign(
         full_order=orders["order"], holding_cost=yearly * orders["review_period"] / 365
@@ -43,28 +43,53 @@ def to_products(orders: pd.DataFrame) -> list[Product]:
 
 
 def plan_cost(products: Sequence[Product], plan: Plan) -> float:
-    """What a plan costs us, in GBP. Lower is better.
+    """What a plan costs us, in GBP. Lower is better."""
 
-    TODO 1. Add up, over all products:
-    - order_cost, but only if anything is ordered
-    - holding_cost for each unit ordered
-    - shortage_cost for each unit of the gap that is not ordered (never below 0 units)
+    total_cost = 0.0
 
-    The price of the goods is *not* included: we get that back when they sell. It is limited by
-    the budget instead.
-    """
-    raise NotImplementedError("TODO 1: plan_cost")
+    for product in products:
+        quantity = plan.get(product.stock_code, 0)
+
+        # Fixed ordering fee: charged only when we order something.
+        if quantity > 0:
+            total_cost += product.order_cost
+
+        # Holding cost for every unit ordered.
+        total_cost += quantity * product.holding_cost
+
+        # Shortage cost for the part of the gap we did not order.
+        shortage = max(0, product.gap - quantity)
+        total_cost += shortage * product.shortage_cost
+
+    return total_cost
 
 
 def broken_limits(
-    products: Sequence[Product], plan: Plan, budget: float, storage_capacity: float
+    products: Sequence[Product],
+    plan: Plan,
+    budget: float,
+    storage_capacity: float,
 ) -> list[str]:
-    """Which shared limits a plan breaks: "budget", "storage", both (in that order) or neither.
+    """Which shared limits a plan breaks."""
 
-    TODO 2
-    - budget: units ordered * unit_cost, over all products, may not exceed ``budget``.
-    - storage: (position + units ordered) * unit_volume, over all products, may not exceed
-      ``storage_capacity``. Stock we already have takes up space too.
-    - Computers round decimals, so allow being over by 0.000001 (1e-6).
-    """
-    raise NotImplementedError("TODO 2: broken_limits")
+    total_spending = 0.0
+    total_storage = 0.0
+
+    for product in products:
+        quantity = plan.get(product.stock_code, 0)
+
+        total_spending += quantity * product.unit_cost
+
+        total_storage += (product.position + quantity) * product.unit_volume
+
+    broken = []
+
+    tolerance = 1e-6
+
+    if total_spending > budget + tolerance:
+        broken.append("budget")
+
+    if total_storage > storage_capacity + tolerance:
+        broken.append("storage")
+
+    return broken

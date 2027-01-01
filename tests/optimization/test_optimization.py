@@ -1,4 +1,4 @@
-"""Step 5 checklist. These fail until the TODOs in plan.py and solver.py are done."""
+"""Tests for step 5, plan.py and solver.py."""
 
 from dataclasses import replace
 from itertools import product as combinations
@@ -38,7 +38,7 @@ CARD = replace(
 )
 
 
-# --- TODO 1
+# --- plan_cost
 
 
 def test_plan_cost_of_ordering_nothing_is_only_the_shortage() -> None:
@@ -53,7 +53,7 @@ def test_plan_cost_has_no_negative_shortage_when_ordering_extra() -> None:
     assert plan_cost([MUG], {"MUG": 12}) == pytest.approx(3 + 12 * 0.1)
 
 
-# --- TODO 2
+# --- broken_limits
 
 
 def test_broken_limits_counts_existing_stock_as_used_storage() -> None:
@@ -69,7 +69,7 @@ def test_broken_limits_forgives_rounding_errors() -> None:
     assert broken_limits([dime], {"MUG": 3}, budget=0.3, storage_capacity=NO_LIMIT) == []
 
 
-# --- TODOs 3, 4 and 5
+# --- the solver
 
 
 def test_optimize_orders_everything_worthwhile_when_nothing_is_limited() -> None:

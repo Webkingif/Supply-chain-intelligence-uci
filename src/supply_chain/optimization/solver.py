@@ -7,8 +7,7 @@ finds the answer:
     constraints  what it must respect      (add_product, add_limits)
     objective    what it should minimise   (set_goal)
 
-``optimize`` ties these together and is already written. Fill in the three functions marked TODO,
-in order. They only give an answer together, so run ``pytest -k optimize`` after all three.
+``optimize`` ties these together.
 
 Two things to know about OR-Tools:
 - ``solver.Add(x + 2 * y <= 10)`` does not check anything now. It records a rule for later.
@@ -36,21 +35,35 @@ class Choice:
 
 
 def add_product(solver: Any, product: Product) -> Choice:
-    """Create one product's variables and the rules that link them.
+    """Create one product's variables and the rules that link them."""
 
-    TODO 3
-    Variables (the last argument is a name; it must be different for every product):
-    - packs: a whole number from 0 to full_order // pack_size   solver.IntVar(low, high, name)
-    - ordered: yes or no                                        solver.BoolVar(name)
-    - short: any number from 0 to gap                           solver.NumVar(low, high, name)
-    and units = pack_size * packs, which is an expression, not a variable.
+    packs = solver.IntVar(
+        0,
+        product.full_order // product.pack_size,
+        f"packs_{product.stock_code}",
+    )
 
-    Rules, each added with solver.Add(...):
-    - units <= full_order * ordered     not ordered means 0 units
-    - units >= moq * ordered            ordered means at least the minimum
-    - short >= gap - units              what we do not order is short
-    """
-    raise NotImplementedError("TODO 3: add_product")
+    ordered = solver.BoolVar(f"ordered_{product.stock_code}")
+
+    short = solver.NumVar(
+        0,
+        product.gap,
+        f"short_{product.stock_code}",
+    )
+
+    units = product.pack_size * packs
+
+    solver.Add(units <= product.full_order * ordered)
+
+    solver.Add(units >= product.moq * ordered)
+
+    solver.Add(short >= product.gap - units)
+
+    return Choice(
+        units=units,
+        ordered=ordered,
+        short=short,
+    )
 
 
 def add_limits(
@@ -60,21 +73,37 @@ def add_limits(
     budget: float,
     storage_capacity: float,
 ) -> None:
-    """Add the two limits all products share.
+    """Add the budget and storage limits that all products share."""
 
-    TODO 4. The same sums as in ``broken_limits``, but with ``choices[stock_code].units`` in place
-    of the plan's numbers, and each wrapped in ``solver.Add(... <= ...)``.
-    """
-    raise NotImplementedError("TODO 4: add_limits")
+    total_spending = sum(
+        product.unit_cost * choices[product.stock_code].units for product in products
+    )
+
+    total_storage = sum(
+        (product.position + choices[product.stock_code].units) * product.unit_volume
+        for product in products
+    )
+
+    solver.Add(total_spending <= budget)
+
+    solver.Add(total_storage <= storage_capacity)
 
 
-def set_goal(solver: Any, products: Sequence[Product], choices: Mapping[str, Choice]) -> None:
-    """Tell the solver what to minimise: the same cost as ``plan_cost``.
+def set_goal(
+    solver: Any,
+    products: Sequence[Product],
+    choices: Mapping[str, Choice],
+) -> None:
+    """Tell the solver what to minimise: the same cost as ``plan_cost``."""
 
-    TODO 5. Add up order_cost * ordered + holding_cost * units + shortage_cost * short over all
-    products and pass the total to ``solver.Minimize(...)``.
-    """
-    raise NotImplementedError("TODO 5: set_goal")
+    total_cost = sum(
+        product.order_cost * choices[product.stock_code].ordered
+        + product.holding_cost * choices[product.stock_code].units
+        + product.shortage_cost * choices[product.stock_code].short
+        for product in products
+    )
+
+    solver.Minimize(total_cost)
 
 
 def optimize(products: Sequence[Product], budget: float, storage_capacity: float) -> dict[str, int]:
