@@ -23,3 +23,7 @@ class DataContractError(DataError):
 
 class NoPlanError(SupplyChainError):
     """No set of orders can satisfy all the limits."""
+
+
+class UnknownProductError(SupplyChainError):
+    """Someone asked for a product we do not plan for."""

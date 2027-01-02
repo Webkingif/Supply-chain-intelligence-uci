@@ -1,0 +1,10 @@
+[server]
+# Only this computer can open the dashboard: it has no login.
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Hides the "Deploy" button, which would put the page online.
+toolbarMode = "minimal"

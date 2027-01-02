@@ -28,6 +28,8 @@ python -m supply_chain.evaluation.cli --boosting                    # step 7a, t
 python -m supply_chain.inventory.cli                                # step 4, uses step 2's output
 python -m supply_chain.optimization.cli                             # step 5, uses step 2's output
 python -m supply_chain.simulation.cli                               # step 6, uses step 2's output
+python -m supply_chain.api.cli                                      # step 7b, then open http://127.0.0.1:8000/docs
+streamlit run src/supply_chain/dashboard/app.py                     # step 7b, opens in your browser
 ```
 
 ## Roadmap
@@ -42,4 +44,4 @@ Each step is done when the real dataset gives the number shown.
 - [x] 5. Optimizer: about £30,187 spent on 10 products
 - [x] 6. Simulation: about 66% of demand met
 - [x] 7a. Gradient boosting: a machine learning forecast (total-level WAPE about 0.34)
-- [ ] 7b. API and dashboard
+- [ ] 7b. API and dashboard: both show about 66% of demand met for the default limits

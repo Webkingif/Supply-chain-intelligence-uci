@@ -143,9 +143,6 @@ def features(
         # Missing when there are none: the model handles missing values itself.
         weekday_mean = weekday_history.mean()
 
-        # If no same-weekday observation exists for a product,
-        # fall back to its overall recent mean.
-
         table["weekday_mean"] = weekday_mean
 
         # Calendar features.
