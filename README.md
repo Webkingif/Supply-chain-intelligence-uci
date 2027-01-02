@@ -41,5 +41,5 @@ Each step is done when the real dataset gives the number shown.
   49 of 50 products for £63,149.91 on the real one
 - [x] 5. Optimizer: about £30,187 spent on 10 products
 - [x] 6. Simulation: about 66% of demand met
-- [ ] 7a. Gradient boosting: a machine learning forecast (total-level WAPE about 0.34)
+- [x] 7a. Gradient boosting: a machine learning forecast (total-level WAPE about 0.34)
 - [ ] 7b. API and dashboard

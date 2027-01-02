@@ -1,4 +1,4 @@
-"""Step 7a checklist. These fail until the TODOs in boosting.py are done."""
+"""Tests for step 7a, boosting.py."""
 
 import pandas as pd
 import pytest
@@ -34,7 +34,7 @@ def after(history: History, count: int) -> pd.DatetimeIndex:
     return pd.date_range(history.units.index[-1] + pd.Timedelta(days=1), periods=count)
 
 
-# --- TODO 1
+# --- product_features
 
 
 def test_product_features_by_hand() -> None:
@@ -57,7 +57,7 @@ def test_product_features_by_hand() -> None:
     assert out["age"].tolist() == [10, 5]
 
 
-# --- TODO 2
+# --- features
 
 
 def test_day_features_have_one_row_per_day_and_product() -> None:
@@ -76,7 +76,7 @@ def test_day_features_have_one_row_per_day_and_product() -> None:
     assert a["mean_28"].nunique() == 1
 
 
-# --- TODO 3
+# --- training_examples
 
 
 def test_training_examples_start_from_the_right_origins() -> None:
@@ -128,11 +128,11 @@ def test_training_examples_are_empty_when_history_is_too_short() -> None:
     assert len(sold) == 0
 
 
-# --- TODO 4
+# --- gradient_boosting
 
 
 def test_boosting_model_learns_a_weekly_pattern_that_an_average_misses() -> None:
-    history = weekly_history()
+    history = weekly_history(260)
     days = after(history, 14)
     out = gradient_boosting(history, days)
     assert out.index.equals(days)
